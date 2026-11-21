@@ -1,0 +1,57 @@
+# Arma TextoAAudio.exe para Windows, lo prueba y, si es una versión (tag v*), lo publica en Releases.
+name: Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Armar el .exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name TextoAAudio
+          --add-data "tessdata;tessdata"
+          --collect-all pypandoc --collect-all pymupdf --collect-all edge_tts
+          --exclude-module matplotlib --exclude-module numpy --exclude-module pandas
+          --exclude-module scipy --exclude-module PIL
+          texto_a_audio.py
+
+      - name: Probar el .exe (docx sin notas al pie, e imagen con OCR)
+        shell: pwsh
+        run: |
+          $exe = "dist/TextoAAudio.exe"
+          foreach ($caso in @(
+              @("pruebas/prueba.docx", "Este es el texto principal", "nota al pie"),
+              @("pruebas/prueba.png", "imagen de prueba", $null))) {
+            $p = Start-Process $exe -ArgumentList "--extraer", $caso[0], "salida.txt" -Wait -PassThru
+            $texto = Get-Content salida.txt -Raw -Encoding utf8
+            Write-Host "--- $($caso[0]) (salida $($p.ExitCode)):"; Write-Host $texto
+            if ($p.ExitCode -ne 0 -or $texto -notmatch $caso[1]) { throw "Falló la prueba con $($caso[0])" }
+            if ($caso[2] -and $texto -match $caso[2]) { throw "Leyó la nota al pie en $($caso[0])" }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TextoAAudio-windows
+          path: dist/TextoAAudio.exe
+
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/TextoAAudio.exe

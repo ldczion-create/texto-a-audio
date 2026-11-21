@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.mp3
+# notas de trabajo y scripts viejos (Piper), con datos personales
+CLAUDE*.md
+monografia-audio.sh
+sin-notas.lua
