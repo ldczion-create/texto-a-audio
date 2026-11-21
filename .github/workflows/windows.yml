@@ -20,21 +20,29 @@ jobs:
           python-version: "3.12"
 
       - name: Dependencias
-        run: pip install -r requirements.txt pyinstaller
+        run: pip install -r requirements.txt pyinstaller pytest
+
+      - name: Pruebas automáticas
+        run: python -m pytest -q tests
 
       - name: Armar el .exe
         run: >
           pyinstaller --noconfirm --onefile --windowed --name TextoAAudio
           --add-data "tessdata;tessdata"
-          --collect-all pypandoc --collect-all pymupdf --collect-all edge_tts
+          --collect-all pypandoc --collect-all pymupdf --collect-all edge_tts --collect-all ttkbootstrap
+          --hidden-import PIL._tkinter_finder
           --exclude-module matplotlib --exclude-module numpy --exclude-module pandas
-          --exclude-module scipy --exclude-module PIL
+          --exclude-module scipy
           texto_a_audio.py
 
-      - name: Probar el .exe (docx sin notas al pie, e imagen con OCR)
+      - name: Probar el .exe (abre la ventana, docx sin notas al pie, e imagen con OCR)
         shell: pwsh
         run: |
           $exe = "dist/TextoAAudio.exe"
+          $p = Start-Process $exe -ArgumentList "--probar-ventana", "ventana.txt" -Wait -PassThru
+          $v = Get-Content ventana.txt -Raw -Encoding utf8
+          Write-Host "--- ventana (salida $($p.ExitCode)): $v"
+          if ($p.ExitCode -ne 0 -or $v -notmatch "^ok 50 voces") { throw "La ventana no abrió bien" }
           foreach ($caso in @(
               @("pruebas/prueba.docx", "Este es el texto principal", "nota al pie"),
               @("pruebas/prueba.png", "imagen de prueba", $null))) {

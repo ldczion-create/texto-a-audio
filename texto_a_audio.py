@@ -24,19 +24,16 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
+
+import ttkbootstrap as ttk
 
 import edge_tts
 
 from extraer import CACHE, EN_WINDOWS, FORMATOS, extraer_varios
+from voces import GENERO, NOMBRES, VOCES
 
-VOCES = {
-    "Valentina — mujer, Uruguay": "es-UY-ValentinaNeural",
-    "Mateo — hombre, Uruguay": "es-UY-MateoNeural",
-    "Elena — mujer, Argentina": "es-AR-ElenaNeural",
-    "Tomás — hombre, Argentina": "es-AR-TomasNeural",
-}
 CONFIG_DEFECTO = {
     "voz": "Valentina — mujer, Uruguay",
     "velocidad": 0,                        # en %: 0 = velocidad normal de la voz
@@ -60,7 +57,7 @@ CUADRO_SILENCIO = base64.b64decode(
     "//NkxAAAAANIAAAAAExBTUUzLjEwMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
 DURACION_CUADRO = 576 / 24000
-TEXTO_PRUEBA = "Hola. Así suena esta voz leyendo tu documento, con pausas en las comas y en los puntos."
+TEXTO_PRUEBA = "Hola, soy {nombre}. Así suena mi voz leyendo tu documento, con pausas en las comas y en los puntos."
 
 
 # ---------------------------------------------------------------- configuración
@@ -228,12 +225,18 @@ def limpiar_cache():
 
 # ---------------------------------------------------------------- interfaz
 
-class App(tk.Tk):
+TEMA = "flatly"
+COLOR_FUERA = "#b0b8c1"       # texto que no se lee
+COLOR_MARCADA = "#fff3cd"     # línea elegida con el clic
+COLOR_NOTA = "#7b5ea7"        # notas al pie
+
+
+class App(ttk.Window):
     def __init__(self):
-        super().__init__()
-        self.title("Texto a audio")
-        self.geometry("940x720")
-        self.minsize(700, 500)
+        super().__init__(title="Texto a audio", themename=TEMA)
+        alto = min(780, self.winfo_screenheight() - 80)     # que entre en pantallas chicas
+        self.geometry(f"1080x{alto}")
+        self.minsize(820, 560)
 
         self.config_app = cargar_config()
         self.documentos: list[Path] = []
@@ -250,91 +253,134 @@ class App(tk.Tk):
         self.after(100, self._leer_mensajes)
 
     def _armar(self):
-        pad = {"padx": 8, "pady": 4}
         c = self.config_app
+        base = tkfont.nametofont("TkDefaultFont").actual()["family"]
+        fuente_titulo = (base, 18, "bold")
+        fuente_texto = (base, 11)
 
-        arriba = ttk.Frame(self)
-        arriba.pack(fill="x", **pad)
-        ttk.Button(arriba, text="Abrir documento o imágenes…", command=self.abrir).pack(side="left")
-        self.lbl_archivo = ttk.Label(arriba, text="Ningún documento abierto")
-        self.lbl_archivo.pack(side="left", padx=8)
+        cuerpo = ttk.Frame(self, padding=(20, 16, 20, 12))
+        cuerpo.pack(fill="both", expand=True)
 
-        voz = ttk.Frame(self)
-        voz.pack(fill="x", **pad)
-        ttk.Label(voz, text="Voz:").pack(side="left")
+        # ---- encabezado
+        encabezado = ttk.Frame(cuerpo)
+        encabezado.pack(fill="x")
+        titulos = ttk.Frame(encabezado)
+        titulos.pack(side="left")
+        ttk.Label(titulos, text="Texto a audio", font=fuente_titulo, bootstyle="primary").pack(anchor="w")
+        self.lbl_archivo = ttk.Label(titulos, text="Abrí un documento (Word, PDF, imágenes…) para empezar",
+                                     bootstyle="secondary")
+        self.lbl_archivo.pack(anchor="w")
+        ttk.Button(encabezado, text="Abrir documento o imágenes…", command=self.abrir,
+                   bootstyle="primary", padding=(16, 8)).pack(side="right")
+        ttk.Separator(cuerpo).pack(fill="x", pady=12)
+
+        # ---- tarjetas: voz | qué se lee
+        tarjetas = ttk.Frame(cuerpo)
+        tarjetas.pack(fill="x")
+        tarjetas.columnconfigure(1, weight=1)
+
+        voz = ttk.Labelframe(tarjetas, text=" Voz ", padding=(14, 8))
+        voz.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        ttk.Label(voz, text="Mostrar").grid(row=0, column=0, sticky="w", pady=4)
+        filtro = ttk.Frame(voz)
+        filtro.grid(row=0, column=1, columnspan=2, sticky="w", padx=(10, 0), pady=4)
+        self.filtro_genero = tk.StringVar(value="todas")
+        for valor, texto in (("todas", "Todas (50)"), ("mujer", "Mujeres (25)"), ("hombre", "Hombres (25)")):
+            ttk.Radiobutton(filtro, text=texto, value=valor, variable=self.filtro_genero,
+                            command=self.filtrar_voces, bootstyle="info-outline-toolbutton",
+                            padding=(8, 3)).pack(side="left")
+        ttk.Label(voz, text="Voz").grid(row=1, column=0, sticky="w", pady=4)
         self.voz = tk.StringVar(value=c["voz"])
-        ttk.Combobox(voz, textvariable=self.voz, values=list(VOCES), state="readonly",
-                     width=30).pack(side="left", padx=4)
-        ttk.Label(voz, text="Velocidad % (0 = normal):").pack(side="left", padx=(12, 0))
+        self.cmb_voz = ttk.Combobox(voz, textvariable=self.voz, values=list(VOCES), state="readonly",
+                                    width=34, height=20)
+        self.cmb_voz.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(10, 0), pady=4)
+        ttk.Label(voz, text="Velocidad (%)").grid(row=2, column=0, sticky="w", pady=4)
         self.velocidad = tk.IntVar(value=c["velocidad"])
         ttk.Spinbox(voz, from_=-50, to=50, increment=1, textvariable=self.velocidad,
-                    width=5).pack(side="left", padx=4)
-        ttk.Label(voz, text="Pausa entre párrafos (s):").pack(side="left", padx=(12, 0))
+                    width=6).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
+        ttk.Label(voz, text="0 = normal", bootstyle="secondary").grid(row=2, column=2, sticky="w", padx=8)
+        ttk.Label(voz, text="Pausa entre párrafos (s)").grid(row=3, column=0, sticky="w", pady=4)
         self.pausa = tk.DoubleVar(value=c["pausa"])
         ttk.Spinbox(voz, from_=0, to=3, increment=0.1, textvariable=self.pausa, format="%.1f",
-                    width=5).pack(side="left", padx=4)
-        self.btn_probar = ttk.Button(voz, text="▶ Probar voz", command=self.probar_voz)
-        self.btn_probar.pack(side="left", padx=8)
+                    width=6).grid(row=3, column=1, sticky="w", padx=(10, 0), pady=4)
+        self.btn_probar = ttk.Button(voz, text="▶  Probar voz", command=self.probar_voz,
+                                     bootstyle="info-outline")
+        self.btn_probar.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(8, 2))
 
-        opciones = ttk.LabelFrame(self, text="Qué se lee")
-        opciones.pack(fill="x", **pad)
-        ttk.Label(opciones, text="Empieza en el título:").grid(row=0, column=0, sticky="w", padx=6, pady=3)
+        opciones = ttk.Labelframe(tarjetas, text=" Qué se lee ", padding=(14, 8))
+        opciones.grid(row=0, column=1, sticky="nsew")
+        opciones.columnconfigure(1, weight=1)
+        ttk.Label(opciones, text="Empieza en el título").grid(row=0, column=0, sticky="w", pady=4)
         self.marca_inicio = tk.StringVar(value=c["marca_inicio"])
-        e1 = ttk.Entry(opciones, textvariable=self.marca_inicio, width=28)
-        e1.grid(row=0, column=1, sticky="w", pady=3)
-        ttk.Label(opciones, text="Termina antes del título:").grid(row=0, column=2, sticky="w", padx=(16, 6))
+        e1 = ttk.Entry(opciones, textvariable=self.marca_inicio)
+        e1.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=4)
+        ttk.Label(opciones, text="Termina antes del título").grid(row=1, column=0, sticky="w", pady=4)
         self.marca_fin = tk.StringVar(value=c["marca_fin"])
-        e2 = ttk.Entry(opciones, textvariable=self.marca_fin, width=28)
-        e2.grid(row=0, column=3, sticky="w", pady=3)
+        e2 = ttk.Entry(opciones, textvariable=self.marca_fin)
+        e2.grid(row=1, column=1, sticky="ew", padx=(10, 0), pady=4)
         for e in (e1, e2):
             e.bind("<Return>", lambda _e: self.aplicar_marcas())
             e.bind("<FocusOut>", lambda _e: self.aplicar_marcas())
+        ttk.Label(opciones, bootstyle="secondary", wraplength=380, justify="left",
+                  text="Varias palabras separadas por coma. Vacío = desde el principio / hasta el final.").grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=(0, 6))
         self.leer_notas = tk.BooleanVar(value=c["leer_notas"])
         ttk.Checkbutton(opciones, text="Leer las notas al pie (después del párrafo que las llama)",
-                        variable=self.leer_notas, command=self.recargar).grid(
-            row=1, column=0, columnspan=4, sticky="w", padx=6, pady=3)
-        ttk.Label(opciones, foreground="#666",
-                  text="Varias palabras separadas por coma. Vacío = desde el principio / hasta el final.").grid(
-            row=2, column=0, columnspan=4, sticky="w", padx=6, pady=(0, 4))
+                        variable=self.leer_notas, command=self.recargar,
+                        bootstyle="round-toggle").grid(row=3, column=0, columnspan=2, sticky="w", pady=4)
 
-        ayuda = ("También podés hacer clic en una línea y marcarla como inicio o fin. "
-                 "Lo que queda en gris no se lee.")
-        ttk.Label(self, text=ayuda, foreground="#555").pack(fill="x", **pad)
-
-        marco = ttk.Frame(self)
-        marco.pack(fill="both", expand=True, **pad)
-        self.texto = tk.Text(marco, wrap="word", cursor="arrow", font="TkTextFont",
-                             spacing1=2, spacing3=2)
-        barra = ttk.Scrollbar(marco, command=self.texto.yview)
-        self.texto.configure(yscrollcommand=barra.set, state="disabled")
-        self.texto.pack(side="left", fill="both", expand=True)
-        barra.pack(side="right", fill="y")
-        self.texto.tag_configure("fuera", foreground="#aaa")
-        self.texto.tag_configure("marcada", background="#ffe9a8")
-        negrita = tkfont.nametofont("TkTextFont").copy()
-        negrita.configure(weight="bold")
-        self.texto.tag_configure("limite", font=negrita)
-        self.texto.tag_configure("nota", foreground="#6a5acd")
-        self.texto.bind("<Button-1>", self._clic_linea)
-
-        marcas = ttk.Frame(self)
-        marcas.pack(fill="x", **pad)
-        ttk.Button(marcas, text="Empezar acá", command=self.marcar_inicio).pack(side="left")
-        ttk.Button(marcas, text="Terminar antes de acá", command=self.marcar_fin).pack(side="left", padx=4)
-        ttk.Button(marcas, text="Leer todo", command=self.leer_todo).pack(side="left", padx=4)
-        self.lbl_rango = ttk.Label(marcas, text="")
-        self.lbl_rango.pack(side="left", padx=8)
-
-        abajo = ttk.Frame(self)
-        abajo.pack(fill="x", **pad)
-        self.btn_generar = ttk.Button(abajo, text="Generar MP3…", command=self.generar, state="disabled")
+        # Lo de abajo se empaqueta antes que el texto: si la ventana es chica, se achica el texto
+        # y no se esconden los botones.
+        # ---- generar
+        abajo = ttk.Frame(cuerpo)
+        abajo.pack(side="bottom", fill="x")
+        ttk.Separator(cuerpo).pack(side="bottom", fill="x", pady=12)
+        self.btn_generar = ttk.Button(abajo, text="Generar MP3…", command=self.generar, state="disabled",
+                                      bootstyle="success", padding=(22, 10))
         self.btn_generar.pack(side="left")
-        self.btn_cancelar = ttk.Button(abajo, text="Cancelar", command=self.cancelado.set, state="disabled")
-        self.btn_cancelar.pack(side="left", padx=4)
-        self.progreso = ttk.Progressbar(abajo, mode="determinate")
-        self.progreso.pack(side="left", fill="x", expand=True, padx=8)
-        self.lbl_estado = ttk.Label(self, text="")
-        self.lbl_estado.pack(fill="x", padx=8, pady=(0, 8))
+        self.btn_cancelar = ttk.Button(abajo, text="Cancelar", command=self.cancelado.set, state="disabled",
+                                       bootstyle="danger-outline", padding=(14, 10))
+        self.btn_cancelar.pack(side="left", padx=8)
+        estado = ttk.Frame(abajo)
+        estado.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self.progreso = ttk.Progressbar(estado, mode="determinate", bootstyle="success-striped")
+        self.progreso.pack(fill="x", pady=(4, 4))
+        self.lbl_estado = ttk.Label(estado, text="", bootstyle="secondary")
+        self.lbl_estado.pack(fill="x")
+
+        marcas = ttk.Frame(cuerpo)
+        marcas.pack(side="bottom", fill="x", pady=(8, 0))
+        ttk.Button(marcas, text="Empezar acá", command=self.marcar_inicio,
+                   bootstyle="secondary-outline").pack(side="left")
+        ttk.Button(marcas, text="Terminar antes de acá", command=self.marcar_fin,
+                   bootstyle="secondary-outline").pack(side="left", padx=6)
+        ttk.Button(marcas, text="Leer todo", command=self.leer_todo,
+                   bootstyle="secondary-outline").pack(side="left")
+        self.lbl_rango = ttk.Label(marcas, text="", bootstyle="primary")
+        self.lbl_rango.pack(side="right")
+
+        # ---- vista previa del texto
+        cabecera_texto = ttk.Frame(cuerpo)
+        cabecera_texto.pack(fill="x", pady=(16, 6))
+        ttk.Label(cabecera_texto, text="Texto", font=(base, 12, "bold")).pack(side="left")
+        ttk.Label(cabecera_texto, bootstyle="secondary",
+                  text="   Hacé clic en una línea para marcarla como inicio o fin. "
+                       "Lo que queda en gris no se lee.").pack(side="left")
+
+        marco = ttk.Frame(cuerpo, bootstyle="light", padding=1)   # borde fino alrededor del texto
+        marco.pack(fill="both", expand=True)
+        self.texto = tk.Text(marco, wrap="word", cursor="arrow", font=fuente_texto, relief="flat",
+                             borderwidth=0, highlightthickness=0, padx=14, pady=10,
+                             spacing1=3, spacing3=3, background="white", foreground="#2c3e50")
+        barra = ttk.Scrollbar(marco, command=self.texto.yview, bootstyle="round")
+        self.texto.configure(yscrollcommand=barra.set, state="disabled")
+        barra.pack(side="right", fill="y")
+        self.texto.pack(side="left", fill="both", expand=True)
+        self.texto.tag_configure("fuera", foreground=COLOR_FUERA)
+        self.texto.tag_configure("marcada", background=COLOR_MARCADA)
+        self.texto.tag_configure("limite", font=(base, 11, "bold"))
+        self.texto.tag_configure("nota", foreground=COLOR_NOTA)
+        self.texto.bind("<Button-1>", self._clic_linea)
 
     # ---- configuración
 
@@ -483,20 +529,30 @@ class App(tk.Tk):
 
     # ---- audio
 
+    def filtrar_voces(self):
+        """Muestra solo las voces de mujer, de hombre o todas. Si la voz elegida queda afuera,
+        pasa a la primera de la lista filtrada."""
+        filtro = self.filtro_genero.get()
+        valores = [e for e in VOCES if filtro == "todas" or GENERO[e] == filtro]
+        self.cmb_voz.configure(values=valores)
+        if self.voz.get() not in valores:
+            self.voz.set(valores[0])
+
     def _voz_y_velocidad(self):
         c = self._config_actual()
         return VOCES[c["voz"]], f"{c['velocidad']:+d}%"
 
     def probar_voz(self):
         voz, velocidad = self._voz_y_velocidad()
+        texto = TEXTO_PRUEBA.format(nombre=NOMBRES[self.config_app["voz"]])
         self.btn_probar.config(state="disabled")
 
         def tarea():
             try:
-                ruta = ruta_cache(TEXTO_PRUEBA, voz, velocidad)
+                ruta = ruta_cache(texto, voz, velocidad)
                 if not ruta.exists():
                     CACHE.mkdir(parents=True, exist_ok=True)
-                    asyncio.run(sintetizar(TEXTO_PRUEBA, ruta, voz, velocidad))
+                    asyncio.run(sintetizar(texto, ruta, voz, velocidad))
                 reproducir(ruta)
             except Exception as e:
                 self.mensajes.put(("error", f"No se pudo probar la voz (¿hay internet?).\n\n{e}"))
@@ -587,6 +643,19 @@ def main():
             lineas = extraer_varios([Path(sys.argv[2])], "--notas" in sys.argv, avisar=lambda _t: None)
             salida.write_text("\n".join(lineas), encoding="utf-8")
         except Exception as e:     # sin ventana de error: la prueba automática no tiene a quién mostrarla
+            salida.write_text(f"ERROR: {e!r}", encoding="utf-8")
+            sys.exit(1)
+        return
+    # Otro uso oculto para la prueba automática: abre la ventana, la dibuja y la cierra.
+    #   texto_a_audio --probar-ventana SALIDA.txt
+    if len(sys.argv) >= 3 and sys.argv[1] == "--probar-ventana":
+        salida = Path(sys.argv[2])
+        try:
+            app = App()
+            app.update()
+            salida.write_text(f"ok {len(app.cmb_voz.cget('values'))} voces", encoding="utf-8")
+            app.destroy()
+        except Exception as e:
             salida.write_text(f"ERROR: {e!r}", encoding="utf-8")
             sys.exit(1)
         return

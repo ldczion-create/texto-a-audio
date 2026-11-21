@@ -85,6 +85,15 @@ def _pandoc_bin() -> str:
 FILTRO_SIN_NOTAS = "function Note(el) return {} end\n"
 # Con notas: cada nota se lee justo después del párrafo que la llama, precedida de «Nota:».
 FILTRO_CON_NOTAS = """
+-- primer párrafo de la nota, aunque esté dentro de una cita o un bloque
+local function primer_parrafo(bloques)
+  local b = bloques[1]
+  if not b then return nil end
+  if b.t == "Para" or b.t == "Plain" then return b end
+  if b.t == "BlockQuote" or b.t == "Div" then return primer_parrafo(b.content) end
+  return nil
+end
+
 local function mover_notas(bloque)
   local notas = {}
   bloque = pandoc.walk_block(bloque, {Note = function(n)
@@ -94,8 +103,8 @@ local function mover_notas(bloque)
   if #notas == 0 then return nil end
   local res = {bloque}
   for _, contenido in ipairs(notas) do
-    local primero = contenido[1]
-    if primero and (primero.t == "Para" or primero.t == "Plain") then
+    local primero = primer_parrafo(contenido)
+    if primero then
       table.insert(primero.content, 1, pandoc.Space())
       table.insert(primero.content, 1, pandoc.Str("Nota:"))
     end

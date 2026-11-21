@@ -38,14 +38,29 @@ Opcional: `sudo apt install tesseract-ocr tesseract-ocr-spa` hace el OCR de PDFs
      precedidas de «Nota:».
    - También se puede hacer clic en una línea y **Empezar acá** / **Terminar antes de acá**.
      Lo que queda en gris no se lee.
-3. Elegir la voz (Valentina y Mateo de Uruguay, Elena y Tomás de Argentina), la velocidad (en %, 0 = normal)
-   y la pausa entre párrafos (por defecto 0: los párrafos van seguidos, con la pausa natural del punto).
-   **Probar voz** reproduce una frase de ejemplo.
+3. Elegir la voz (50 voces: 25 de mujer y 25 de hombre; el filtro «Mujeres / Hombres» acorta la lista),
+   la velocidad (en %, 0 = normal) y la pausa entre párrafos (por defecto 0: los párrafos van seguidos,
+   con la pausa natural del punto). **Probar voz** reproduce una frase de ejemplo («Hola, soy Valentina…»).
 4. **Generar MP3…** y elegir dónde guardarlo.
 
 La configuración (voz, velocidad, pausa, títulos, notas) se recuerda para la próxima vez.
 Si se corta internet o se cancela, lo generado queda guardado y al volver a generar sigue desde donde quedó.
 Lo guardado que no se usa hace más de 30 días se borra solo.
+
+## Voces
+
+50 voces, mitad de mujer y mitad de hombre:
+
+- **45 voces en español** de 22 países: Uruguay, Argentina, Bolivia, Chile, Colombia, Costa Rica, Cuba,
+  Ecuador, El Salvador, España, Estados Unidos, Guatemala, Guinea Ecuatorial, Honduras, México, Nicaragua,
+  Panamá, Paraguay, Perú, Puerto Rico, República Dominicana y Venezuela.
+- **5 voces multilingües** (Ava, Emma, Brian, Giuseppe y Hyunsu): son de otro idioma de origen pero
+  leen en español; completan la paridad (en español hay 23 de mujer y 22 de hombre).
+
+Todas se probaron transcribiendo lo que leen con un reconocedor de voz (Whisper): las 55 candidatas
+leyeron en español sin pasarse a otro idioma, con 0 a 6 % de palabras distintas al texto original.
+Las 5 multilingües se eligieron entre 10 por tener los mejores resultados en un texto difícil
+(rr, ñ, ll, j), donde rindieron igual que las nativas.
 
 ## PDF
 
