@@ -47,6 +47,31 @@ La configuración (voz, velocidad, pausa, títulos, notas) se recuerda para la p
 Si se corta internet o se cancela, lo generado queda guardado y al volver a generar sigue desde donde quedó.
 Lo guardado que no se usa hace más de 30 días se borra solo.
 
+## Audio a texto (desgrabar)
+
+El botón **Audio a texto…** abre otra ventana que hace lo inverso: pasa una grabación a texto
+(una entrevista, una clase, un audio de WhatsApp…). Lee MP3, M4A, OGG/OPUS, WAV, FLAC, WMA, AAC y
+el sonido de videos (MP4, MKV, WEBM, MOV…).
+
+1. **Abrir audio…** y elegir la grabación.
+2. Elegir la **calidad** y el **idioma** (por defecto, español), y si se quiere el minuto de cada
+   párrafo al principio («[12:30] …»), útil para volver a escuchar una parte.
+3. **Desgrabar**. El texto va apareciendo mientras escucha, con el tiempo que falta.
+4. Corregir lo que haga falta en el mismo cuadro y **Guardar texto…** (Word, .txt u .odt) o **Copiar**.
+
+El texto sale en párrafos: empieza uno nuevo cuando la persona hace una pausa larga.
+
+El reconocimiento de voz (Whisper) funciona en la propia computadora: lo que se graba no sale de ella
+y no tiene costo. Solo la primera vez que se usa cada calidad necesita internet para bajarla:
+
+| Calidad | Se baja una vez | Tiempo aproximado para 1 hora de audio* |
+|---|---|---|
+| Rápida | 145 MB | 6 a 10 min |
+| Buena (por defecto) | 480 MB | 15 a 25 min |
+| Muy buena (lenta) | 1,5 GB | 45 a 75 min |
+
+\* En una computadora común de 4 núcleos; depende de la máquina y de cuánto silencio tenga la grabación.
+
 ## Voces
 
 50 voces, mitad de mujer y mitad de hombre:
@@ -74,7 +99,7 @@ el mismo PDF es instantáneo. El OCR puede confundir alguna letra en escaneos de
 
 ## A tener en cuenta
 
-- Necesita internet: el texto se envía al servicio de voz de Microsoft Edge.
+- Para generar el audio necesita internet: el texto se envía al servicio de voz de Microsoft Edge.
 - Ese servicio es el que usa el navegador Edge para leer en voz alta; no es un servicio oficial para uso
   comercial. Para vender el programa, la alternativa es Azure Speech (las mismas voces, con plan gratuito mensual).
 

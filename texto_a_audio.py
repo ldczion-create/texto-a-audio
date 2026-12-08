@@ -27,11 +27,12 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
 
+import edge_tts
 import ttkbootstrap as ttk
 
-import edge_tts
-
+from desgrabar import CALIDADES, IDIOMAS
 from extraer import CACHE, EN_WINDOWS, FORMATOS, extraer_varios
+from ventana_desgrabar import VentanaDesgrabar
 from voces import GENERO, NOMBRES, VOCES
 
 CONFIG_DEFECTO = {
@@ -42,6 +43,11 @@ CONFIG_DEFECTO = {
     "marca_fin": "Bibliografía, Referencias",
     "carpeta": str(Path.home()),
     "pausa": 0.0,                          # segundos de silencio extra entre párrafos
+    # audio a texto (ventana_desgrabar.py)
+    "desgrabar_calidad": "Buena",
+    "desgrabar_idioma": "Español",
+    "desgrabar_tiempos": False,
+    "desgrabar_carpeta": "",
 }
 MAX_CARACTERES = 2500           # tamaño máximo de cada trozo
 EN_PARALELO = 4                 # pedidos simultáneos al servicio
@@ -68,8 +74,9 @@ def cargar_config() -> dict:
         config.update(json.loads(ARCHIVO_CONFIG.read_text()))
     except (OSError, ValueError):
         pass
-    if config["voz"] not in VOCES:
-        config["voz"] = CONFIG_DEFECTO["voz"]
+    for clave, validos in (("voz", VOCES), ("desgrabar_calidad", CALIDADES), ("desgrabar_idioma", IDIOMAS)):
+        if config[clave] not in validos:
+            config[clave] = CONFIG_DEFECTO[clave]
     return config
 
 
@@ -272,6 +279,8 @@ class App(ttk.Window):
         self.lbl_archivo.pack(anchor="w")
         ttk.Button(encabezado, text="Abrir documento o imágenes…", command=self.abrir,
                    bootstyle="primary", padding=(16, 8)).pack(side="right")
+        ttk.Button(encabezado, text="Audio a texto…", command=self.abrir_desgrabar,
+                   bootstyle="primary-outline", padding=(16, 8)).pack(side="right", padx=(0, 8))
         ttk.Separator(cuerpo).pack(fill="x", pady=12)
 
         # ---- tarjetas: voz | qué se lee
@@ -401,6 +410,11 @@ class App(ttk.Window):
         return c
 
     def cerrar(self):
+        v = getattr(self, "ventana_desgrabar", None)
+        if v is not None and v.winfo_exists():
+            v.cerrar()
+            if v.winfo_exists():         # eligió no cerrar: sigue desgrabando
+                return
         guardar_config(self._config_actual())
         self.destroy()
 
@@ -416,6 +430,15 @@ class App(ttk.Window):
             rutas = sorted(Path(r) for r in rutas)
             self.config_app["carpeta"] = str(rutas[0].parent)
             self._cargar(rutas)
+
+    def abrir_desgrabar(self):
+        """Ventana aparte para desgrabar audios; si ya está abierta, la trae adelante."""
+        v = getattr(self, "ventana_desgrabar", None)
+        if v is not None and v.winfo_exists():
+            v.deiconify()
+            v.lift()
+            return
+        self.ventana_desgrabar = VentanaDesgrabar(self, self._config_actual(), guardar_config)
 
     def recargar(self):
         if self.documentos and not self.ocupado:
@@ -653,7 +676,10 @@ def main():
         try:
             app = App()
             app.update()
-            salida.write_text(f"ok {len(app.cmb_voz.cget('values'))} voces", encoding="utf-8")
+            app.abrir_desgrabar()
+            app.update()
+            import faster_whisper
+            salida.write_text(f"ok {len(app.cmb_voz.cget('values'))} voces · audio a texto ok", encoding="utf-8")
             app.destroy()
         except Exception as e:
             salida.write_text(f"ERROR: {e!r}", encoding="utf-8")

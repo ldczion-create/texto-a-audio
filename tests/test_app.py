@@ -8,9 +8,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-import extraer  # noqa: E402
-import texto_a_audio as app  # noqa: E402
-from voces import GENERO, NOMBRES, VOCES  # noqa: E402
+import extraer
+import texto_a_audio as app
+from voces import GENERO, NOMBRES, VOCES
 
 PRUEBAS = RAIZ / "pruebas"
 
@@ -139,3 +139,46 @@ def test_llamadas_de_nota_pegadas_en_pdf():
     assert extraer._sacar_llamadas_pegadas("la idea de sensación».25 Las imágenes") == \
         "la idea de sensación». Las imágenes"
     assert extraer._sacar_llamadas_pegadas("en 1945 y en el año 2000") == "en 1945 y en el año 2000"
+
+
+# ---------------------------------------------------------------- audio a texto
+
+import desgrabar
+from desgrabar import Trozo
+
+
+def test_parrafos_cortan_en_las_pausas_largas():
+    trozos = [Trozo(0, 2, "Hola a todos."), Trozo(2.5, 5, "Empezamos."), Trozo(9, 11, "Segunda parte.")]
+    parrafos = desgrabar.en_parrafos(trozos)
+    assert [p.texto for p in parrafos] == ["Hola a todos. Empezamos.", "Segunda parte."]
+    assert (parrafos[0].inicio, parrafos[0].fin, parrafos[1].inicio) == (0, 5, 9)
+    assert trozos[0].texto == "Hola a todos."            # no modifica los trozos originales
+
+
+def test_parrafo_largo_se_corta_al_terminar_una_oracion():
+    largo = "palabra " * 100
+    trozos = [Trozo(0, 30, largo + "y sigue"), Trozo(30, 31, "sin cortar."), Trozo(31, 32, "Nuevo.")]
+    assert [p.texto for p in desgrabar.en_parrafos(trozos)] == [largo + "y sigue sin cortar.", "Nuevo."]
+
+
+def test_texto_con_y_sin_minutos():
+    parrafos = [Trozo(5, 9, "Uno."), Trozo(3725, 3730, "Dos.")]
+    assert desgrabar.como_texto(parrafos, False) == "Uno.\n\nDos."
+    assert desgrabar.como_texto(parrafos, True) == "[00:05] Uno.\n\n[1:02:05] Dos."
+
+
+def test_guardar_txt_y_docx(tmp_path):
+    texto = "[00:05] Primer *párrafo* <con> signos.\n\nSegundo."
+    desgrabar.guardar(texto, tmp_path / "t.txt")
+    assert (tmp_path / "t.txt").read_text(encoding="utf-8") == texto + "\n"
+    desgrabar.guardar(texto, tmp_path / "t.docx")
+    lineas = extraer.extraer_lineas(tmp_path / "t.docx")
+    assert lineas == ["[00:05] Primer *párrafo* <con> signos.", "Segundo."]
+
+
+def test_config_desgrabar_con_valores_viejos(tmp_path, monkeypatch):
+    archivo = tmp_path / "config.json"
+    archivo.write_text(json.dumps({"desgrabar_calidad": "Ultra", "desgrabar_idioma": "Klingon"}))
+    monkeypatch.setattr(app, "ARCHIVO_CONFIG", archivo)
+    config = app.cargar_config()
+    assert config["desgrabar_calidad"] == "Buena" and config["desgrabar_idioma"] == "Español"
