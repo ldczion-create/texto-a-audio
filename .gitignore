@@ -8,3 +8,4 @@ dist/
 CLAUDE*.md
 monografia-audio.sh
 sin-notas.lua
+*.deb

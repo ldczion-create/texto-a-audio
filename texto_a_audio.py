@@ -240,7 +240,8 @@ COLOR_NOTA = "#7b5ea7"        # notas al pie
 
 class App(ttk.Window):
     def __init__(self):
-        super().__init__(title="Texto a audio", themename=TEMA)
+        # className: el nombre que Linux usa para juntar la ventana con su ícono en la barra
+        super().__init__(title="Texto a audio", themename=TEMA, className="texto-a-audio")
         alto = min(780, self.winfo_screenheight() - 80)     # que entre en pantallas chicas
         self.geometry(f"1080x{alto}")
         self.minsize(820, 560)
@@ -666,6 +667,19 @@ def main():
             lineas = extraer_varios([Path(sys.argv[2])], "--notas" in sys.argv, avisar=lambda _t: None)
             salida.write_text("\n".join(lineas), encoding="utf-8")
         except Exception as e:     # sin ventana de error: la prueba automática no tiene a quién mostrarla
+            salida.write_text(f"ERROR: {e!r}", encoding="utf-8")
+            sys.exit(1)
+        return
+    # Desgrabar sin ventana, para la prueba automática de los instaladores (baja el modelo «Rápida»):
+    #   texto_a_audio --desgrabar AUDIO SALIDA.txt
+    if len(sys.argv) >= 4 and sys.argv[1] == "--desgrabar":
+        import desgrabar
+        salida = Path(sys.argv[3])
+        try:
+            modelo = desgrabar.cargar_modelo(desgrabar.CALIDADES["Rápida"])
+            trozos = desgrabar.desgrabar(modelo, Path(sys.argv[2]), "es", lambda *_: None, threading.Event())
+            salida.write_text(desgrabar.como_texto(desgrabar.en_parrafos(trozos), True), encoding="utf-8")
+        except Exception as e:
             salida.write_text(f"ERROR: {e!r}", encoding="utf-8")
             sys.exit(1)
         return

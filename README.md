@@ -15,7 +15,16 @@ clic en **Más información → Ejecutar de todas formas**.
 Solo para archivos `.doc` y `.rtf` hace falta tener instalado [LibreOffice](https://es.libreoffice.org)
 (o guardar el documento como `.docx` desde Word).
 
-## Linux (Ubuntu)
+## Linux (Ubuntu 22.04 o más nuevo)
+
+1. Bajar **texto-a-audio_…_amd64.deb** de [Releases](../../releases/latest).
+2. Abrirlo con doble clic (se instala con el Centro de software) o, en una terminal:
+   `sudo apt install ./texto-a-audio_*.deb`.
+3. Queda en el menú de aplicaciones como **Texto a audio**.
+
+Trae todo lo que necesita adentro: no hace falta instalar nada más.
+
+Para correrlo desde el código, en cambio:
 
 ```bash
 sudo apt install python3-tk

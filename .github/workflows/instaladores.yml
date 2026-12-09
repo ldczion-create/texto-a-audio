@@ -1,5 +1,6 @@
-# Arma TextoAAudio.exe para Windows, lo prueba y, si es una versión (tag v*), lo publica en Releases.
-name: Windows
+# Arma los instaladores (TextoAAudio.exe para Windows y el .deb para Linux), los prueba y, si es una
+# versión (tag v*), los publica en Releases.
+name: Instaladores
 
 on:
   push:
@@ -53,6 +54,10 @@ jobs:
             if ($p.ExitCode -ne 0 -or $texto -notmatch $caso[1]) { throw "Falló la prueba con $($caso[0])" }
             if ($caso[2] -and $texto -match $caso[2]) { throw "Leyó la nota al pie en $($caso[0])" }
           }
+          $p = Start-Process $exe -ArgumentList "--desgrabar", "pruebas/prueba.ogg", "desgrabado.txt" -Wait -PassThru
+          $texto = Get-Content desgrabado.txt -Raw -Encoding utf8
+          Write-Host "--- desgrabar (salida $($p.ExitCode)): $texto"
+          if ($p.ExitCode -ne 0 -or $texto -notmatch "prueba para desgrabar") { throw "Falló desgrabar el audio" }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -64,3 +69,47 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/TextoAAudio.exe
+
+  deb:
+    runs-on: ubuntu-22.04      # armado en la Ubuntu más vieja que se acepta: anda en esa y en las nuevas
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
+          python3 -m pip install --user -r requirements.txt pyinstaller pytest
+
+      - name: Pruebas automáticas
+        run: python3 -m pytest -q -p no:anyio tests
+
+      - name: Armar el .deb
+        run: |
+          VER=0.0.0
+          case "$GITHUB_REF" in refs/tags/v*) VER="${GITHUB_REF#refs/tags/v}" ;; esac
+          ./build_deb.sh "$VER"
+
+      - name: Probar el .deb (instalarlo, abrir las ventanas, docx, imagen con OCR y desgrabar)
+        run: |
+          sudo apt-get install -y ./texto-a-audio_*.deb
+          cd /tmp
+          xvfb-run -a texto-a-audio --probar-ventana ventana.txt; cat ventana.txt; echo
+          grep -q "^ok 50 voces · audio a texto ok" ventana.txt
+          texto-a-audio --extraer "$GITHUB_WORKSPACE/pruebas/prueba.docx" docx.txt; cat docx.txt; echo
+          grep -q "Este es el texto principal" docx.txt && ! grep -q "nota al pie" docx.txt
+          texto-a-audio --extraer "$GITHUB_WORKSPACE/pruebas/prueba.png" imagen.txt; cat imagen.txt; echo
+          grep -q "imagen de prueba" imagen.txt
+          texto-a-audio --desgrabar "$GITHUB_WORKSPACE/pruebas/prueba.ogg" desgrabado.txt; cat desgrabado.txt; echo
+          grep -q "prueba para desgrabar" desgrabado.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TextoAAudio-linux
+          path: texto-a-audio_*.deb
+
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: texto-a-audio_*.deb
