@@ -63,6 +63,7 @@ jobs:
         with:
           name: TextoAAudio-windows
           path: dist/TextoAAudio.exe
+          retention-days: 1      # la cuenta gratis tiene 0,5 GB: lo publicado ya queda en Releases
 
       - name: Publicar en Releases
         if: startsWith(github.ref, 'refs/tags/v')
@@ -107,6 +108,7 @@ jobs:
         with:
           name: TextoAAudio-linux
           path: texto-a-audio_*.deb
+          retention-days: 1      # la cuenta gratis tiene 0,5 GB: lo publicado ya queda en Releases
 
       - name: Publicar en Releases
         if: startsWith(github.ref, 'refs/tags/v')
